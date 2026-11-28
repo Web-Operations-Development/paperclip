@@ -86,6 +86,47 @@ describe("dev-runner worktree env bootstrap", () => {
     expect(isLinkedGitWorktreeCheckout(root)).toBe(true);
   });
 
+  it("detects a real linked worktree by its commondir file", () => {
+    const root = createTempRoot("paperclip-dev-runner-real-worktree-");
+    const gitDir = path.join(root, "main", ".git", "worktrees", "feature");
+    const checkout = path.join(root, "feature");
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.mkdirSync(checkout, { recursive: true });
+    fs.writeFileSync(path.join(gitDir, "commondir"), "../..\n", "utf8");
+    fs.writeFileSync(path.join(checkout, ".git"), `gitdir: ${gitDir}\n`, "utf8");
+
+    expect(isLinkedGitWorktreeCheckout(checkout)).toBe(true);
+  });
+
+  it("does not treat a git submodule checkout as a linked worktree", () => {
+    const root = createTempRoot("paperclip-dev-runner-submodule-");
+    const checkout = path.join(root, "paperclip");
+    fs.mkdirSync(path.join(root, ".git", "modules", "paperclip"), { recursive: true });
+    fs.mkdirSync(checkout, { recursive: true });
+    fs.writeFileSync(path.join(checkout, ".git"), "gitdir: ../.git/modules/paperclip\n", "utf8");
+
+    expect(isLinkedGitWorktreeCheckout(checkout)).toBe(false);
+    expect(bootstrapDevRunnerWorktreeEnv(checkout, {})).toEqual({ envPath: null, missingEnv: false });
+  });
+
+  it("does not treat a submodule-style gitdir as a worktree when the git dir is absent", () => {
+    const root = createTempRoot("paperclip-dev-runner-submodule-missing-");
+    fs.writeFileSync(path.join(root, ".git"), "gitdir: /tmp/superproject/.git/modules/paperclip\n", "utf8");
+
+    expect(isLinkedGitWorktreeCheckout(root)).toBe(false);
+  });
+
+  it("does not treat a separate-git-dir checkout as a linked worktree", () => {
+    const root = createTempRoot("paperclip-dev-runner-separate-git-dir-");
+    const gitDir = path.join(root, "git-data");
+    const checkout = path.join(root, "checkout");
+    fs.mkdirSync(gitDir, { recursive: true });
+    fs.mkdirSync(checkout, { recursive: true });
+    fs.writeFileSync(path.join(checkout, ".git"), `gitdir: ${gitDir}\n`, "utf8");
+
+    expect(isLinkedGitWorktreeCheckout(checkout)).toBe(false);
+  });
+
   it("loads repo-local Paperclip env for initialized worktrees without overriding explicit env", () => {
     const root = createTempRoot("paperclip-dev-runner-worktree-env-");
     fs.mkdirSync(path.join(root, ".paperclip"), { recursive: true });

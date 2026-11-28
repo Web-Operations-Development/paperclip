@@ -50,7 +50,15 @@ export function isLinkedGitWorktreeCheckout(rootDir: string): boolean {
   const stat = lstatSync(gitMetadataPath);
   if (!stat.isFile()) return false;
 
-  return readFileSync(gitMetadataPath, "utf8").trimStart().startsWith("gitdir:");
+  const match = readFileSync(gitMetadataPath, "utf8").match(/^\s*gitdir:\s*(.+?)\s*$/m);
+  if (!match) return false;
+
+  // Submodules and --separate-git-dir checkouts also use a `.git` file. Only
+  // linked worktrees have a `commondir` file in their git dir; when the git dir
+  // is not on disk, fall back to the conventional `.git/modules/<name>` layout.
+  const gitDir = path.resolve(rootDir, match[1]);
+  if (existsSync(gitDir)) return existsSync(path.join(gitDir, "commondir"));
+  return !/[\\/]\.git[\\/]modules[\\/]/.test(gitDir);
 }
 
 export function resolveWorktreeEnvFilePath(rootDir: string): string {
