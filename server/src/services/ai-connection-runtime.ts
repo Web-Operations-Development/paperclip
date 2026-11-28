@@ -188,10 +188,15 @@ done`,
       );
     return;
   }
-  let directory =
+  const start =
     typeof config.cwd === "string" ? path.resolve(config.cwd) : process.cwd();
+  // Above the project, the host user's home holds user-scope CLI settings
+  // (~/.claude, ~/.codex), not project settings. Managed runs replace HOME and
+  // the CLI config dirs, so those files are never read and are not a conflict.
+  const userHome = path.resolve(os.homedir());
+  let directory = start;
   for (;;) {
-    for (const relative of files) {
+    for (const relative of directory !== start && directory === userHome ? [] : files) {
       try {
         const content = await readFile(path.join(directory, relative), "utf8");
         if (
